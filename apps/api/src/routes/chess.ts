@@ -6,7 +6,8 @@ import { getExplorer } from '../services/explorer';
 import { getEval, submitLocalEval } from '../services/evals';
 import { getGuide } from '../services/guide';
 import { openingAt, searchOpenings } from '../services/openings';
-import { currentUser, explorerToken } from '../lib/session';
+import { currentUser, explorerToken, requireUser } from '../lib/session';
+import { limit } from '../lib/rateLimit';
 
 function assertFen(fen: string) {
   try {
@@ -17,7 +18,7 @@ function assertFen(fen: string) {
 }
 
 export async function chessRoutes(app: FastifyInstance) {
-  app.get('/api/explorer', async (req, reply) => {
+  app.get('/api/explorer', limit(240), async (req, reply) => {
     const q = explorerQuerySchema.parse(req.query);
     assertFen(q.fen);
     const user = await currentUser(req);
@@ -34,7 +35,7 @@ export async function chessRoutes(app: FastifyInstance) {
     return data;
   });
 
-  app.get('/api/guide', async (req, reply) => {
+  app.get('/api/guide', limit(120), async (req, reply) => {
     const q = z
       .object({ fen: fenSchema, ratings: ratingsCsvSchema.optional(), speeds: speedsCsvSchema.optional(), evals: z.enum(['0', '1']).default('1') })
       .parse(req.query);
@@ -48,7 +49,7 @@ export async function chessRoutes(app: FastifyInstance) {
     return data;
   });
 
-  app.get('/api/eval', async (req, reply) => {
+  app.get('/api/eval', limit(240), async (req, reply) => {
     const q = z.object({ fen: fenSchema, multiPv: z.coerce.number().int().min(1).max(5).default(3) }).parse(req.query);
     assertFen(q.fen);
     const data = await getEval(q.fen, q.multiPv);
@@ -56,7 +57,9 @@ export async function chessRoutes(app: FastifyInstance) {
     return { eval: data };
   });
 
-  app.post('/api/eval', async (req) => {
+  // Feeds the engine cache everyone reads: signed-in users only, and see submitLocalEval for what it may change.
+  app.post('/api/eval', limit(30), async (req) => {
+    await requireUser(req);
     const body = evalSubmitSchema.parse(req.body);
     assertFen(body.fen);
     return { result: await submitLocalEval(body.fen, body.depth, body.lines) };

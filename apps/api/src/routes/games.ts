@@ -1,11 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { limit } from '../lib/rateLimit';
 import { chesscomGames, lichessGames } from '../services/games';
 import { currentUser, explorerToken } from '../lib/session';
 
 export async function gamesRoutes(app: FastifyInstance) {
   /** Normalised recent games (openings only) — used for "your games vs your prep" and opponent prep. */
-  app.get('/api/games', async (req) => {
+  app.get('/api/games', limit(30), async (req) => {
     const q = z
       .object({
         site: z.enum(['lichess', 'chesscom']),

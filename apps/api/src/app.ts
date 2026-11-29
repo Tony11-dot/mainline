@@ -4,6 +4,7 @@ import fastifyStatic from '@fastify/static';
 import fastifyCors from '@fastify/cors';
 import fastifyCookie from '@fastify/cookie';
 import fastifyCompress from '@fastify/compress';
+import fastifyRateLimit from '@fastify/rate-limit';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,7 +40,10 @@ export function absoluteSocialMeta(html: string, publicUrl: string): string {
 export async function buildApp(opts: { logger?: boolean } = {}): Promise<FastifyInstance> {
   const app = Fastify({
     logger: opts.logger ?? env.NODE_ENV !== 'test',
-    trustProxy: true,
+    // Railway is exactly one proxy hop: `true` would trust a client-written left-most X-Forwarded-For
+    // and let anyone pick their own rate-limit key.
+    // (Fastify's typings lack the number form, `trustProxy: 1`; this is what it means: trust the first hop only.)
+    trustProxy: (_address, hop) => hop < 1,
     bodyLimit: 5 * 1024 * 1024,
   });
 
@@ -51,6 +55,8 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   });
   await app.register(fastifyCookie);
   await app.register(fastifyCompress, { global: true, encodings: ['br', 'gzip'] });
+  // Opt-in per route: see lib/rateLimit.ts.
+  await app.register(fastifyRateLimit, { global: false });
 
   // Cross-origin isolation → SharedArrayBuffer → multi-threaded Stockfish on the web.
   app.addHook('onSend', async (req, reply) => {
@@ -75,6 +81,8 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
     }
     const status = (err as { statusCode?: number }).statusCode ?? 500;
     if (status >= 500) app.log.error(err);
+    // An unexpected failure can carry database or library text: log it, tell the client nothing about it.
+    if (status === 500) return reply.status(500).send({ error: 'internal_error', message: 'Something went wrong on our side. Try again in a moment.' });
     const retry = (err as { retryAfterSec?: number }).retryAfterSec;
     if (retry) reply.header('Retry-After', String(retry));
     return reply.status(status).send({ error: (err as Error).name, message: (err as Error).message });

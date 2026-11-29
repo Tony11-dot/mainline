@@ -5,6 +5,7 @@ import { langSchema } from '@mainline/shared/schemas';
 import { getDb, schema } from '../db/client';
 import { MissingConfigError, requireEnv } from '../env';
 import { currentUser } from '../lib/session';
+import { limit } from '../lib/rateLimit';
 
 const state = z.object({
   timezone: z.string().max(60).default('UTC'),
@@ -18,9 +19,9 @@ const state = z.object({
 const subscription = z.object({ endpoint: z.string().url().max(1000), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }) });
 
 export async function pushRoutes(app: FastifyInstance) {
-  app.get('/api/push/vapid', async () => ({ publicKey: requireEnv('VAPID_PUBLIC_KEY', 'Web Push') }));
+  app.get('/api/push/vapid', limit(60), async () => ({ publicKey: requireEnv('VAPID_PUBLIC_KEY', 'Web Push') }));
 
-  app.post('/api/push/subscribe', async (req) => {
+  app.post('/api/push/subscribe', limit(30), async (req) => {
     const db = getDb();
     if (!db) throw new MissingConfigError('DATABASE_URL', 'Reminders');
     const body = state.extend({ subscription }).parse(req.body);
@@ -31,7 +32,7 @@ export async function pushRoutes(app: FastifyInstance) {
   });
 
   /** Keeps the server's view of due count / streak current (sent after training and on app open). */
-  app.post('/api/push/state', async (req) => {
+  app.post('/api/push/state', limit(30), async (req) => {
     const db = getDb();
     if (!db) return { ok: false };
     const body = state.extend({ endpoint: z.string().url().max(1000) }).parse(req.body);
@@ -40,7 +41,7 @@ export async function pushRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.post('/api/push/unsubscribe', async (req) => {
+  app.post('/api/push/unsubscribe', limit(30), async (req) => {
     const db = getDb();
     if (!db) return { ok: true };
     const { endpoint } = z.object({ endpoint: z.string().url().max(1000) }).parse(req.body);

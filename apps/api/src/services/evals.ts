@@ -1,5 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
-import { EVAL_ACCEPT_MIN_DEPTH, EVAL_FINAL_DEPTH, castlingAsKingMove, playLine, positionFromFen, toEpd, epdToFen, type EvalData, type EvalLine } from '@mainline/shared';
+import { EVAL_ACCEPT_MAX_DEPTH, EVAL_ACCEPT_MIN_DEPTH, EVAL_FINAL_DEPTH, castlingAsKingMove, playLine, positionFromFen, toEpd, epdToFen, type EvalData, type EvalLine } from '@mainline/shared';
 import { getDb, schema } from '../db/client';
 import { lichessJson } from '../lib/lichess';
 import { Lru } from '../lib/lru';
@@ -81,23 +81,35 @@ async function lookup(epd: string, multiPv: number): Promise<EvalData | null> {
   return data;
 }
 
-async function upsertEval(data: EvalData) {
+/** Which stored rows a write may replace. A deeper server (cloud) eval always beats a client one; a client eval never beats a cloud one. */
+const replaceable = {
+  // The server's own lookup: replaces a local eval of any depth, or any shallower eval.
+  cloud: (depth: number) => sql`(${schema.engineEvals.source} = 'local' or ${schema.engineEvals.depth} < ${depth})`,
+  // A client's: only a shallower local eval, or a remembered cloud miss (depth 0, nothing to protect).
+  local: (depth: number) => sql`(${schema.engineEvals.depth} < ${depth} and (${schema.engineEvals.source} = 'local' or ${schema.engineEvals.depth} = 0))`,
+};
+
+async function upsertEval(data: EvalData): Promise<boolean> {
   const db = getDb()!;
-  await db
+  const rows = await db
     .insert(schema.engineEvals)
     .values({ epd: data.epd, depth: data.depth, multipvJson: data.lines, source: data.source, updatedAt: new Date() })
     .onConflictDoUpdate({
       target: schema.engineEvals.epd,
       set: { depth: data.depth, multipvJson: data.lines, source: data.source, updatedAt: new Date() },
-      setWhere: sqlDeeper(data.depth),
-    });
+      setWhere: replaceable[data.source](data.depth),
+    })
+    .returning({ epd: schema.engineEvals.epd });
+  return rows.length > 0;
 }
 
 const sqlDeeper = (depth: number) => sql`${schema.engineEvals.depth} < ${depth}`;
 
 /**
- * Accepts a client-computed (local Stockfish) eval. Validated: every PV must be legal from the FEN,
- * depth sane, and it only replaces a shallower eval.
+ * Accepts a client-computed (local Stockfish) eval from a signed-in user. Validated: every PV must be legal
+ * from the FEN, depth between the accept floor and what a browser engine reaches (the route's schema caps it).
+ * The score can't be checked, so a submission only fills a gap or deepens an earlier local eval; it never
+ * replaces a cloud/server evaluation.
  */
 export async function submitLocalEval(fen: string, depth: number, lines: EvalLine[]): Promise<'stored' | 'ignored'> {
   const db = getDb();
@@ -111,9 +123,9 @@ export async function submitLocalEval(fen: string, depth: number, lines: EvalLin
     }
     if (l.cp === undefined && l.mate === undefined) throw Object.assign(new Error('missing score'), { statusCode: 400 });
   }
-  if (depth < EVAL_ACCEPT_MIN_DEPTH) return 'ignored';
+  if (depth < EVAL_ACCEPT_MIN_DEPTH || depth > EVAL_ACCEPT_MAX_DEPTH) return 'ignored';
   const data: EvalData = { epd: toEpd(pos), depth, lines, source: 'local' };
-  await upsertEval(data);
+  const stored = await upsertEval(data);
   hot.delete(data.epd);
-  return 'stored';
+  return stored ? 'stored' : 'ignored';
 }
