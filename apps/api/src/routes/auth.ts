@@ -4,15 +4,22 @@ import { z } from 'zod';
 import { SPEEDS, type Me } from '@mainline/shared';
 import { env, MissingConfigError, requireEnv } from '../env';
 import { getDb, schema } from '../db/client';
-import { decryptSecret, encryptSecret, randomToken, sha256b64url, sign, verify } from '../lib/crypto';
-import { createSession, currentUser, destroySession, requireUser, setSessionCookie, type User } from '../lib/session';
+import { decryptSecret, encryptSecret, randomToken, safeEqual, sha256b64url, sign, verify } from '../lib/crypto';
+import { createSession, currentUser, destroyOtherSessions, destroySession, requireUser, setSessionCookie, type User } from '../lib/session';
 import { USER_AGENT } from '../lib/lichess';
+import { limit } from '../lib/rateLimit';
 import { Lru } from '../lib/lru';
 import { appleRefreshToken, revokeAppleToken, verifyAppleIdentityToken } from '../lib/apple';
 
 const OAUTH_COOKIE = 'ml_oauth';
 const NATIVE_SCHEME = 'app.mainline.chess';
 const DESKTOP_SCHEME = 'mainline';
+/**
+ * Where sign-in sends the browser back to: a path on this site. The second character may not be `/` or `\`
+ * (browsers read `/\evil.com` as `//evil.com`), and control characters are out (they are stripped from URLs,
+ * so `/<tab>/evil.com` would also become `//evil.com`).
+ */
+export const RETURN_PATH = z.string().max(200).regex(/^\/(?![/\\])\P{Cc}*$/u).default('/');
 const nativeCodes = new Lru<string>(1000, 120_000);
 
 interface OAuthCookie {
@@ -60,7 +67,7 @@ export async function authRoutes(app: FastifyInstance) {
     requireEnv('TOKEN_ENC_KEY', 'Token encryption');
     if (provider === 'chesscom') requireEnv('CHESSCOM_CLIENT_ID', 'Sign in with Chess.com');
     const q = z
-      .object({ return: z.string().startsWith('/').max(200).default('/'), native: z.enum(['0', '1', 'desktop']).default('0'), link: z.string().max(64).optional() })
+      .object({ return: RETURN_PATH, native: z.enum(['0', '1', 'desktop']).default('0'), link: z.string().max(64).optional() })
       .parse(req.query);
     // Linking: a ticket from the app, or the web session cookie.
     let linkUser: string | undefined;
@@ -72,7 +79,7 @@ export async function authRoutes(app: FastifyInstance) {
     }
     const verifier = randomToken(48);
     const state = randomToken(16);
-    const cookie: OAuthCookie = { v: verifier, s: state, r: q.return.startsWith('//') ? '/' : q.return, n: q.native === 'desktop' ? 2 : q.native === '1' ? 1 : 0, u: linkUser };
+    const cookie: OAuthCookie = { v: verifier, s: state, r: q.return, n: q.native === 'desktop' ? 2 : q.native === '1' ? 1 : 0, u: linkUser };
     reply.setCookie(OAUTH_COOKIE, sign(cookie, 600), {
       path: '/api/auth',
       httpOnly: true,
@@ -106,7 +113,7 @@ export async function authRoutes(app: FastifyInstance) {
       return reply.redirect(`${r}${r.includes('?') ? '&' : '?'}auth_error=${encodeURIComponent(why)}`);
     };
     if (q.error) return fail(q.error === 'access_denied' ? 'cancelled' : q.error);
-    if (!c || !q.code || q.state !== c.s) return fail('expired');
+    if (!c || !q.code || !q.state || !safeEqual(q.state, c.s)) return fail('expired');
     let user: User | string;
     try {
       user = await signIn(q.code, c);
@@ -191,6 +198,12 @@ export async function authRoutes(app: FastifyInstance) {
   app.post('/api/auth/logout', async (req, reply) => {
     await destroySession(req, reply);
     return { ok: true };
+  });
+
+  /** "Sign out other devices": every other session of this account ends; this one stays. */
+  app.post('/api/auth/logout-others', limit(10), async (req) => {
+    const u = await requireUser(req);
+    return { signedOut: await destroyOtherSessions(req, u) };
   });
 
   app.get('/api/me', async (req) => {

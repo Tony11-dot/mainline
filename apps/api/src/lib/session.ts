@@ -1,5 +1,5 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { eq } from 'drizzle-orm';
+import { and, eq, gt, lt, ne } from 'drizzle-orm';
 import { getDb, schema } from '../db/client';
 import { decryptSecret, randomToken, sha256 } from './crypto';
 import { env } from '../env';
@@ -12,6 +12,10 @@ function tokenFrom(req: FastifyRequest): string | undefined {
   if (auth?.startsWith('Bearer ')) return auth.slice(7);
   return req.cookies[SESSION_COOKIE];
 }
+
+/** A session unused for this long is dead, on read and in the nightly clean-up. */
+export const SESSION_IDLE_MS = 90 * 86_400_000;
+const idleCutoff = () => new Date(Date.now() - SESSION_IDLE_MS);
 
 const seen = new Map<string, number>();
 
@@ -30,7 +34,7 @@ export async function currentUser(req: FastifyRequest): Promise<User | undefined
     .select({ user: schema.users })
     .from(schema.sessions)
     .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
-    .where(eq(schema.sessions.idHash, idHash))
+    .where(and(eq(schema.sessions.idHash, idHash), gt(schema.sessions.lastSeenAt, idleCutoff())))
     .limit(1);
   const user = rows[0]?.user;
   r._user = user ?? null;
@@ -73,6 +77,26 @@ export async function destroySession(req: FastifyRequest, reply: FastifyReply) {
   const db = getDb();
   if (token && db) await db.delete(schema.sessions).where(eq(schema.sessions.idHash, sha256(token)));
   reply.clearCookie(SESSION_COOKIE, { path: '/' });
+}
+
+/** "Sign out other devices": ends every session of this user except the one making the request. Returns how many. */
+export async function destroyOtherSessions(req: FastifyRequest, user: User): Promise<number> {
+  const token = tokenFrom(req);
+  const db = getDb();
+  if (!token || !db) return 0;
+  const gone = await db
+    .delete(schema.sessions)
+    .where(and(eq(schema.sessions.userId, user.id), ne(schema.sessions.idHash, sha256(token))))
+    .returning({ id: schema.sessions.idHash });
+  return gone.length;
+}
+
+/** Removes sessions past their idle limit (reads already refuse them; this keeps the table small). */
+export async function pruneIdleSessions(): Promise<number> {
+  const db = getDb();
+  if (!db) return 0;
+  const gone = await db.delete(schema.sessions).where(lt(schema.sessions.lastSeenAt, idleCutoff())).returning({ id: schema.sessions.idHash });
+  return gone.length;
 }
 
 /** Lichess token for explorer calls: the user's own, else the owner's fallback token. */

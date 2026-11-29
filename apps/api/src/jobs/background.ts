@@ -11,6 +11,8 @@ import { LichessRateLimited, lichessPauseMs, lichessStats } from '../lib/lichess
 import { getGuide } from '../services/guide';
 import { allOpenings } from '../services/openings';
 import { sendDueNotifications } from '../services/push';
+import { pruneAiShares } from '../lib/ai';
+import { pruneIdleSessions } from '../lib/session';
 
 const NIGHTLY_CAP = 2000;
 
@@ -115,6 +117,12 @@ export function startBackground(log: FastifyBaseLogger) {
     void prefetchRepertoirePositions(log)
       .then(() => warmGuides(log))
       .catch((err) => log.error({ err }, 'prefetch failed')),
+  );
+  // Housekeeping: sessions idle past their limit, and old days' per-caller AI counts.
+  cron.schedule('43 3 * * *', () =>
+    void Promise.all([pruneIdleSessions(), pruneAiShares()])
+      .then(([sessions]) => log.info({ sessions }, 'housekeeping done'))
+      .catch((err) => log.error({ err }, 'housekeeping failed')),
   );
   // Reminders: every 5 minutes, each device gets its own local-time schedule.
   cron.schedule('*/5 * * * *', () => void sendDueNotifications(log).catch((err) => log.error({ err }, 'push job failed')));
