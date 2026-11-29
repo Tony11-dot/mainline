@@ -214,6 +214,17 @@ export const aiUsage = pgTable('ai_usage', {
   requests: integer('requests').default(0).notNull(),
 });
 
+/** AI answers per caller per day (user id or guest IP), so one caller can't spend the whole day's budget. */
+export const aiUsageBy = pgTable(
+  'ai_usage_by',
+  {
+    day: text('day').notNull(),
+    caller: text('caller').notNull(),
+    requests: integer('requests').default(0).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.caller] })],
+);
+
 /* ---------- Push, games, jobs ---------- */
 
 export const pushSubs = pgTable('push_subs', {

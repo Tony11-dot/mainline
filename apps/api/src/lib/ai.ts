@@ -1,5 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
-import { sql } from 'drizzle-orm';
+import { lt, sql } from 'drizzle-orm';
 import { env } from '../env';
 import { getDb, schema } from '../db/client';
 import { sleep } from './queue';
@@ -80,14 +80,41 @@ export const aiConfigured = () => providers.some((p) => p.available());
 
 let tail: Promise<unknown> = Promise.resolve();
 let memUsage = { day: '', n: 0 };
+let memShares = { day: '', by: new Map<string, number>() };
+
+/** Who an AI answer is charged to: a signed-in user, or a guest's IP address, each with a daily share. */
+export interface AiCaller {
+  key: string;
+  share: number;
+}
+
+export const aiCaller = (user: { id: string } | undefined, ip: string): AiCaller =>
+  user ? { key: `u:${user.id}`, share: env.AI_USER_DAILY } : { key: `ip:${ip}`, share: env.AI_GUEST_DAILY };
 
 /** Gemini's free-tier quota resets at midnight Pacific. */
 function pacificDay(d = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 }
 
-async function takeBudget(): Promise<boolean> {
-  const day = pacificDay();
+/** Counts one answer against the caller's own share. */
+async function takeShare(caller: AiCaller, day: string): Promise<boolean> {
+  const db = getDb();
+  if (!db) {
+    if (memShares.day !== day) memShares = { day, by: new Map() };
+    const n = (memShares.by.get(caller.key) ?? 0) + 1;
+    memShares.by.set(caller.key, n);
+    return n <= caller.share;
+  }
+  const rows = await db
+    .insert(schema.aiUsageBy)
+    .values({ day, caller: caller.key, requests: 1 })
+    .onConflictDoUpdate({ target: [schema.aiUsageBy.day, schema.aiUsageBy.caller], set: { requests: sql`${schema.aiUsageBy.requests} + 1` } })
+    .returning();
+  return (rows[0]?.requests ?? 0) <= caller.share;
+}
+
+/** Counts one answer against the overall daily ceiling. */
+async function takeGlobal(day: string): Promise<boolean> {
   const db = getDb();
   if (!db) {
     if (memUsage.day !== day) memUsage = { day, n: 0 };
@@ -111,16 +138,26 @@ export async function budgetLeft(): Promise<number> {
   return env.AI_DAILY_BUDGET - (row?.requests ?? 0);
 }
 
+/** Old days' per-caller counts are no use; the nightly housekeeping drops them. */
+export async function pruneAiShares() {
+  const db = getDb();
+  if (db) await db.delete(schema.aiUsageBy).where(lt(schema.aiUsageBy.day, pacificDay(new Date(Date.now() - 3 * 86_400_000))));
+}
+
 export class AiResting extends Error {
-  constructor() {
-    super('The coach is resting — daily AI budget reached. Back tomorrow.');
+  /** `own`: this caller's share is spent (others can still ask); otherwise the overall ceiling is. */
+  constructor(public readonly own = false) {
+    super(own ? 'You have used your share of coach answers for today. Back tomorrow.' : 'The coach is resting — daily AI budget reached. Back tomorrow.');
   }
 }
 
 /** Runs one generation at a time, with jittered exponential back-off on 429 and provider fallback. */
-export function generate(req: AiRequest): Promise<{ text: string; model: string }> {
+export function generate(req: AiRequest, caller: AiCaller): Promise<{ text: string; model: string }> {
   const job = tail.then(async () => {
-    if (!(await takeBudget())) throw new AiResting();
+    // Own share first, so a caller past theirs never spends the overall ceiling.
+    const day = pacificDay();
+    if (!(await takeShare(caller, day))) throw new AiResting(true);
+    if (!(await takeGlobal(day))) throw new AiResting();
     let lastErr: unknown;
     for (const p of providers.filter((x) => x.available())) {
       for (let attempt = 0; attempt < 3; attempt++) {

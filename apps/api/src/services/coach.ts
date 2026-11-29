@@ -3,7 +3,7 @@ import { ratingBandsFor, buildFacts, invalidMoves, playUci, positionFromFen, tem
 import { getDb, schema } from '../db/client';
 import { sha256 } from '../lib/crypto';
 import { Lru } from '../lib/lru';
-import { aiConfigured, AiResting, generate } from '../lib/ai';
+import { aiConfigured, AiResting, generate, type AiCaller } from '../lib/ai';
 import { getEval } from './evals';
 import { getExplorer } from './explorer';
 import { openingAt } from './openings';
@@ -65,7 +65,7 @@ async function safe<T>(p: Promise<T>): Promise<T | undefined> {
   }
 }
 
-export async function explain(input: CoachInput, explorerToken: string | undefined): Promise<CoachResult> {
+export async function explain(input: CoachInput, explorerToken: string | undefined, caller: AiCaller): Promise<CoachResult> {
   const key = keyFor(input);
   const h = hot.get(key);
   if (h) return { ...h, source: 'cache' };
@@ -117,7 +117,7 @@ export async function explain(input: CoachInput, explorerToken: string | undefin
   if (!aiConfigured()) {
     result = { text: templateExplanation(facts), source: 'template', facts };
   } else {
-    result = await askAi(facts, input.lang);
+    result = await askAi(facts, caller, input.lang);
   }
   hot.set(key, result);
   // Cache real AI output forever (shared across users) so the free quota is spent once per position.
@@ -130,12 +130,12 @@ export async function explain(input: CoachInput, explorerToken: string | undefin
   return result;
 }
 
-async function askAi(facts: FactsPacket, lang = 'en'): Promise<CoachResult> {
+async function askAi(facts: FactsPacket, caller: AiCaller, lang = 'en'): Promise<CoachResult> {
   const language = COACH_LANGUAGES[lang] ?? 'English';
   const prompt = `FACTS (JSON):\n${JSON.stringify(facts)}\n\nTASK: ${TASKS[facts.kind](facts)}\n\nLANGUAGE: Write the whole answer in ${language}. Keep every [[move]] token exactly as written, in standard SAN.`;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const { text, model } = await generate({ system: SYSTEM_PROMPT, prompt: attempt ? `${prompt}\n\nYour previous answer mentioned moves that are not legal here or not in the packet. Only use moves from the packet.` : prompt, long: facts.kind === 'line', maxTokens: facts.kind === 'line' ? 700 : 450 });
+      const { text, model } = await generate({ system: SYSTEM_PROMPT, prompt: attempt ? `${prompt}\n\nYour previous answer mentioned moves that are not legal here or not in the packet. Only use moves from the packet.` : prompt, long: facts.kind === 'line', maxTokens: facts.kind === 'line' ? 700 : 450 }, caller);
       const clean = text.trim();
       if (clean && invalidMoves(clean, facts).length === 0) return { text: clean, source: 'ai', model, facts };
     } catch (e) {

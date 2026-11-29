@@ -77,10 +77,9 @@ describe('eval', () => {
     expect(miss.json().eval).toBeNull();
   });
 
-  it('rejects illegal submitted PVs', async () => {
-    const res = await app.inject({ method: 'POST', url: '/api/eval', payload: { fen: E4, depth: 20, lines: [{ moves: ['e2e4'], cp: 10 }] } });
-    // no DB in unit tests → validation happens only when persisting; accept 'ignored' or 400
-    expect([200, 400]).toContain(res.statusCode);
+  it('takes submitted evals from signed-in users only', async () => {
+    const res = await app.inject({ method: 'POST', url: '/api/eval', payload: { fen: E4, depth: 20, lines: [{ moves: ['c7c5'], cp: 10 }] } });
+    expect(res.statusCode).toBe(401);
   });
 });
 

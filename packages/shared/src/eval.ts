@@ -4,6 +4,11 @@ import type { EvalLine } from './api';
 export const EVAL_SHARE_MIN_DEPTH = 18;
 /** ...and the server stores it only from this one (the gap is slack for clients that rounded). */
 export const EVAL_ACCEPT_MIN_DEPTH = 16;
+/**
+ * ...and never above this: the deepest search a browser engine runs (apps/web engine.ts defaultDepth: 24 on
+ * desktop, 18-20 on phones). Anything deeper is not from our engine, so it is refused.
+ */
+export const EVAL_ACCEPT_MAX_DEPTH = 24;
 /** A local eval this deep is as good as the cloud's; a shallower one may still be replaced by a cloud hit. */
 export const EVAL_FINAL_DEPTH = 30;
 

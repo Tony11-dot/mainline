@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { SPEEDS } from './api';
 import { UCI_RE } from './chess';
+import { EVAL_ACCEPT_MAX_DEPTH } from './eval';
 
 export const uciSchema = z.string().regex(UCI_RE);
 export const fenSchema = z.string().min(10).max(120);
@@ -23,7 +24,7 @@ export const explorerQuerySchema = z.object({
 
 export const evalSubmitSchema = z.object({
   fen: fenSchema,
-  depth: z.number().int().min(1).max(99),
+  depth: z.number().int().min(1).max(EVAL_ACCEPT_MAX_DEPTH),
   lines: z
     .array(
       z.object({

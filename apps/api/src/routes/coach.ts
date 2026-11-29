@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { positionFromFen } from '@mainline/shared';
 import { fenSchema, langSchema, speedSchema, uciSchema } from '@mainline/shared/schemas';
 import { explain } from '../services/coach';
-import { aiConfigured, budgetLeft } from '../lib/ai';
+import { aiCaller, aiConfigured, budgetLeft } from '../lib/ai';
+import { limit } from '../lib/rateLimit';
 import { currentUser, explorerToken } from '../lib/session';
 
 const uci = uciSchema;
@@ -20,8 +21,7 @@ const body = z.object({
 });
 
 export async function coachRoutes(app: FastifyInstance) {
-  await app.register(import('@fastify/rate-limit'), { global: false });
-  app.post('/api/coach', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req) => {
+  app.post('/api/coach', limit(30), async (req) => {
     const input = body.parse(req.body);
     try {
       positionFromFen(input.fen);
@@ -29,7 +29,7 @@ export async function coachRoutes(app: FastifyInstance) {
       throw Object.assign(new Error('invalid FEN'), { statusCode: 400 });
     }
     const user = await currentUser(req);
-    return explain({ ...input, rating: input.rating ?? user?.rating }, explorerToken(user));
+    return explain({ ...input, rating: input.rating ?? user?.rating }, explorerToken(user), aiCaller(user, req.ip));
   });
   app.get('/api/coach/status', async () => ({ ai: aiConfigured(), budgetLeft: await budgetLeft() }));
 }

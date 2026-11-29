@@ -26,7 +26,12 @@ const schema = z.object({
   AI_MODEL_FAST: z.string().default('gemini-flash-lite-latest'),
   AI_MODEL_LONG: z.string().default('gemini-flash-lite-latest'),
   GROQ_MODEL: z.string().default('llama-3.3-70b-versatile'),
+  /** Overall ceiling of AI answers per day; the shares below keep one caller from spending all of it. */
   AI_DAILY_BUDGET: z.coerce.number().default(400),
+  /** Each signed-in user's share of a day's AI answers. */
+  AI_USER_DAILY: z.coerce.number().default(40),
+  /** Each guest device's (IP address's) share: smaller, because guests are anonymous. */
+  AI_GUEST_DAILY: z.coerce.number().default(8),
   WEB_DIST: z.string().optional(),
   EXTRA_CORS_ORIGINS: z.string().default(''),
   /** Shown on /privacy and /terms: an email address or a URL. */

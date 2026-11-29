@@ -2,6 +2,9 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { langSchema } from '@mainline/shared/schemas';
 import { ask } from '../services/assistant';
+import { aiCaller } from '../lib/ai';
+import { limit } from '../lib/rateLimit';
+import { currentUser } from '../lib/session';
 
 const body = z.object({
   question: z.string().trim().min(1).max(2000),
@@ -11,6 +14,5 @@ const body = z.object({
 });
 
 export async function assistantRoutes(app: FastifyInstance) {
-  await app.register(import('@fastify/rate-limit'), { global: false });
-  app.post('/api/assistant', { config: { rateLimit: { max: 12, timeWindow: '1 minute' } }, bodyLimit: 128 * 1024 }, async (req) => ask(body.parse(req.body)));
+  app.post('/api/assistant', { ...limit(12), bodyLimit: 128 * 1024 }, async (req) => ask(body.parse(req.body), aiCaller(await currentUser(req), req.ip)));
 }

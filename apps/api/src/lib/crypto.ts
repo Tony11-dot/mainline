@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { requireEnv } from '../env';
 
 /** AES-256-GCM with TOKEN_ENC_KEY. Output: base64(iv | tag | ciphertext). */
@@ -33,11 +33,23 @@ export function sign(payload: object, ttlSec: number): string {
   return `${body}.${hmac(body)}`;
 }
 
+/** Constant-time string compare: the one place secrets and signatures are compared. */
+export function safeEqual(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+/** undefined for anything wrong with the token (forged, expired, malformed), never a throw. */
 export function verify<T>(token: string): T | undefined {
   const [body, mac] = token.split('.');
-  if (!body || !mac || hmac(body) !== mac) return undefined;
-  const data = JSON.parse(Buffer.from(body, 'base64url').toString()) as T & { exp: number };
-  return data.exp > Date.now() ? data : undefined;
+  if (!body || !mac || !safeEqual(hmac(body), mac)) return undefined;
+  try {
+    const data = JSON.parse(Buffer.from(body, 'base64url').toString()) as T & { exp: number };
+    return data.exp > Date.now() ? data : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function hmac(s: string) {
