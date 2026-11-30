@@ -1,5 +1,5 @@
-Your account, safer:
-- Sign out other devices: Settings ends your sign-in on every other phone, tablet or computer. This one stays signed in.
-- After 90 days without opening MainLine, you're asked to sign in again.
-- The coach now gives each player a fair daily share, so it stays available for everyone.
-- Steadier and faster behind the scenes.
+Why this move:
+- When you miss a move in a ready-made opening, you now get a one-line reason for it, in all 20 languages.
+- Signing in as a different person on the same device now loads that person's whole library.
+- Clearer wording for "Sign out other devices" in Polish and Hindi.
+- Updated building blocks, with every known security warning fixed.

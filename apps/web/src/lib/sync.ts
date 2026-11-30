@@ -52,7 +52,11 @@ async function doSync() {
       Promise.all(pick('cards').map((k) => d.get('cards', splitKey(k) as [string, string, string]))),
       Promise.all(pick('reviews').map((id) => d.get('reviews', id))),
     ]);
-    const cursor = (await kvGet<string>('sync.cursor')) ?? null;
+    // The cursor belongs to one account: when someone else signs in on this device, read their library from the start.
+    const me = useAuth.getState().me;
+    if (!me) return;
+    const lastUser = await kvGet<string>('sync.user');
+    const cursor = lastUser === me.id ? ((await kvGet<string>('sync.cursor')) ?? null) : null;
     const res = await api<{
       cursor: string;
       pull: { folders: Folder[]; repertoires: Repertoire[]; moves: RepMove[]; cards: TrainCard[]; reviews: ReviewEntry[] };
@@ -79,6 +83,7 @@ async function doSync() {
     await useLibrary.getState().applyRemote({ folders: res.pull.folders, reps: res.pull.repertoires, moves: res.pull.moves.map(fixNulls) });
     await useTraining.getState().applyRemote({ cards: res.pull.cards, reviews: res.pull.reviews });
     await kvSet('sync.cursor', res.cursor);
+    await kvSet('sync.user', me.id);
     useSync.setState({ status: 'idle', lastSyncedAt: Date.now() });
   } catch (e) {
     if (e instanceof ApiError && e.offline) useSync.setState({ status: 'offline' });

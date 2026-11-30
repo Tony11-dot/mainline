@@ -474,3 +474,9 @@ Visual checks: `VISUAL=1 pnpm e2e visual` (add `--update-snapshots` after an int
 - **Idle sign-ins expire.** After 90 days without opening MainLine, you sign in again.
 - **The coach, shared fairly.** Each player, and each guest network, has a daily share of the coach under the overall limit.
 - **Behind the scenes.** Rate limits on every open route, generic error messages, dependencies up to date, and one copy of every rule the server and the app share.
+
+## 1.0.3: hints, safer inside (2026-12-01)
+- **Why this move.** When you miss a move in a ready-made opening, Learn and Review now explain the idea behind it in one line, in all 20 languages. Every hint was checked against the board and the engine before it shipped.
+- **Switching accounts.** Signing in as a different person on the same phone or computer now loads that person's whole library instead of skipping what they had before.
+- **Clearer words.** "Sign out other devices" reads better in Polish and Hindi.
+- **Behind the scenes.** Every known security warning in the app's building blocks is fixed.
