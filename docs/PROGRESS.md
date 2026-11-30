@@ -468,3 +468,9 @@ Visual checks: `VISUAL=1 pnpm e2e visual` (add `--update-snapshots` after an int
 - **The store page.** Eight panels for iPhone and iPad, the same story on both: prep for your next opponent, your games checked against your repertoire, choosing moves that score, weak spots, the guide, remembering lines, the coach, a few minutes a day. Each shows the real iOS app inside a drawn device; one brand colour family (royal blue, ink navy, two tints).
 - **How they're made.** `tools/store-screenshots/` (run-capture.sh → render.py). The web app built with `VITE_STORE_DEMO=1` carries a demo player (`apps/web/src/demo/storeDemo.ts`): a library, a few weeks of training, their games and an opponent's, every /api/ call answered on the device. Store builds never contain it.
 - **The app itself** works exactly as in 1.0.0.
+
+## 1.0.2: your account, safer (2026-11-30)
+- **Sign out other devices.** Settings ends your sign-in on every other device; this one stays signed in.
+- **Idle sign-ins expire.** After 90 days without opening MainLine, you sign in again.
+- **The coach, shared fairly.** Each player, and each guest network, has a daily share of the coach under the overall limit.
+- **Behind the scenes.** Rate limits on every open route, generic error messages, dependencies up to date, and one copy of every rule the server and the app share.

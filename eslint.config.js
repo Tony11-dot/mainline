@@ -7,6 +7,7 @@ export default tseslint.config(
   {
     ignores: [
       '**/dist/**',
+      '**/.build/**', // Xcode/SwiftPM output (tools/store-screenshots), git-ignored
       '**/node_modules/**',
       'apps/mobile/ios/**',
       'apps/mobile/android/**',

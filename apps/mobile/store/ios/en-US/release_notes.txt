@@ -1,1 +1,5 @@
-Refreshed App Store page showing opponent prep from their real games, your repertoire checked against your own games, move stats, weak spots, the guide, spaced repetition and the coach. The app itself works just as before.
+Your account, safer:
+- Sign out other devices: Settings ends your sign-in on every other phone, tablet or computer. This one stays signed in.
+- After 90 days without opening MainLine, you're asked to sign in again.
+- The coach now gives each player a fair daily share, so it stays available for everyone.
+- Steadier and faster behind the scenes.
