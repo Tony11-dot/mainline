@@ -1322,5 +1322,13 @@
   "one": "וריאנט אחד",
   "two": "{n} וריאנטים",
   "other": "{n} וריאנטים"
+ },
+ "Sign out other devices": "התנתקות מהמכשירים האחרים",
+ "Ends your sign-in on every other device. This one stays signed in.": "מסיים את ההתחברות שלך בכל המכשירים האחרים. המכשיר הזה יישאר מחובר.",
+ "No other devices were signed in": "לא היו מכשירים אחרים מחוברים",
+ "Signed out {n} other devices": {
+  "one": "נותק מכשיר אחר אחד",
+  "two": "נותקו שני מכשירים אחרים",
+  "other": "נותקו {n} מכשירים אחרים"
  }
 }

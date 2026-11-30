@@ -89,7 +89,32 @@ export interface AiCaller {
 }
 
 export const aiCaller = (user: { id: string } | undefined, ip: string): AiCaller =>
-  user ? { key: `u:${user.id}`, share: env.AI_USER_DAILY } : { key: `ip:${ip}`, share: env.AI_GUEST_DAILY };
+  user ? { key: `u:${user.id}`, share: env.AI_USER_DAILY } : { key: `ip:${guestNetwork(ip)}`, share: env.AI_GUEST_DAILY };
+
+/**
+ * What a guest is counted by: an IPv4 address as is; an IPv6 address by its /64 (the first four groups), because
+ * one subscriber is normally handed a whole /64 and could otherwise rotate addresses inside it for more shares.
+ * IPv4-mapped IPv6 (::ffff:1.2.3.4) counts as the IPv4 address. Anything unparseable is kept whole.
+ */
+export function guestNetwork(ip: string): string {
+  const addr = ip.split('%')[0]!.toLowerCase();
+  if (!addr.includes(':')) return addr;
+  const mapped = /^(?:0{0,4}:){0,5}ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(addr)?.[1] ?? /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(addr)?.[1];
+  if (mapped) return mapped;
+  // An embedded dotted IPv4 tail (::1.2.3.4) is two groups.
+  const tail = /^(.*:)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(addr);
+  const text = tail
+    ? `${tail[1]}${((+tail[2]! << 8) | +tail[3]!).toString(16)}:${((+tail[4]! << 8) | +tail[5]!).toString(16)}`
+    : addr;
+  const halves = text.split('::');
+  if (halves.length > 2) return addr;
+  const head = halves[0] ? halves[0].split(':') : [];
+  const rest = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+  if (halves.length === 1 ? head.length !== 8 : head.length + rest.length > 7) return addr;
+  const groups = halves.length === 1 ? head : [...head, ...Array<string>(8 - head.length - rest.length).fill('0'), ...rest];
+  if (!groups.every((g) => /^[0-9a-f]{1,4}$/.test(g))) return addr;
+  return groups.slice(0, 4).map((g) => g.padStart(4, '0')).join(':') + '::/64';
+}
 
 /** Gemini's free-tier quota resets at midnight Pacific. */
 function pacificDay(d = new Date()): string {

@@ -67,5 +67,5 @@ export default defineConfig({
   preview: { port: 4173, headers: isolation, proxy: { '/api': 'http://localhost:8787', '^/(privacy|terms|cookies|accessibility)$': 'http://localhost:8787' } },
   build: { target: 'es2022', sourcemap: true, chunkSizeWarningLimit: 900 },
   worker: { format: 'es' },
-  test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'] },
+  test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'], passWithNoTests: true },
 });

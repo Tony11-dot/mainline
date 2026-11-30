@@ -1180,5 +1180,11 @@
  "From this position, add every opponent reply played in at least the chosen share of games by players around {rating}. Where it’s your turn, your main move is followed; positions without one are left for you to decide.": "이 포지션부터 {rating} 안팎의 플레이어가 선택한 비율 이상의 대국에서 둔 상대의 응수를 모두 추가합니다. 내 차례에서는 주 수를 따라가고, 주 수가 없는 포지션은 직접 정하도록 남겨 둡니다.",
  "{n} variations": {
   "other": "변화 {n}개"
+ },
+ "Sign out other devices": "다른 기기에서 로그아웃",
+ "Ends your sign-in on every other device. This one stays signed in.": "다른 모든 기기의 로그인을 종료해요. 이 기기는 로그인된 상태로 유지돼요.",
+ "No other devices were signed in": "로그인된 다른 기기가 없어요",
+ "Signed out {n} other devices": {
+  "other": "다른 기기 {n}대에서 로그아웃했어요"
  }
 }

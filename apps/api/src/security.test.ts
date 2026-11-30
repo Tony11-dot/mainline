@@ -58,7 +58,7 @@ describe('signed tokens', () => {
     const good = sign({ a: 1 }, 60);
     expect(verify<{ a: number }>(good)?.a).toBe(1);
     const [body, mac] = good.split('.');
-    expect(verify(`${body}.${mac!.slice(0, -1)}A`)).toBeUndefined();
+    expect(verify(`${body}.${mac!.slice(0, -1)}${mac!.endsWith('A') ? 'B' : 'A'}`)).toBeUndefined(); // a different last character, always
     expect(verify(`${body}.short`)).toBeUndefined();
     expect(verify(sign({ a: 1 }, -1))).toBeUndefined();
     // Correctly signed, but not JSON: used to throw (a 500 instead of "expired").

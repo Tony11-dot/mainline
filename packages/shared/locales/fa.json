@@ -1251,5 +1251,12 @@
  "{n} variations": {
   "one": "{n} شاخه",
   "other": "{n} شاخه"
+ },
+ "Sign out other devices": "خروج از دستگاه‌های دیگر",
+ "Ends your sign-in on every other device. This one stays signed in.": "ورود شما را در همهٔ دستگاه‌های دیگر پایان می‌دهد. این دستگاه وارد می‌ماند.",
+ "No other devices were signed in": "هیچ دستگاه دیگری وارد حساب نشده بود",
+ "Signed out {n} other devices": {
+  "one": "از {n} دستگاه دیگر خارج شد",
+  "other": "از {n} دستگاه دیگر خارج شد"
  }
 }

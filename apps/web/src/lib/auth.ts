@@ -45,6 +45,12 @@ export const useAuth = create<AuthState>((set) => ({
   },
 }));
 
+/** Ends every other session of this account (this device stays signed in). Resolves to how many were ended. */
+export async function signOutOtherDevices(): Promise<number> {
+  const { signedOut } = await api<{ signedOut: number }>('/api/auth/logout-others', { method: 'POST' });
+  return signedOut;
+}
+
 /** Local data: IndexedDB, preferences, caches and the service worker. The caller reloads. */
 async function eraseDevice() {
   try {
