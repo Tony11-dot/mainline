@@ -1251,5 +1251,12 @@
  "{n} variations": {
   "one": "{n} Variante",
   "other": "{n} Varianten"
+ },
+ "Sign out other devices": "Auf anderen Geräten abmelden",
+ "Ends your sign-in on every other device. This one stays signed in.": "Beendet die Anmeldung auf allen anderen Geräten. Dieses Gerät bleibt angemeldet.",
+ "No other devices were signed in": "Auf keinem anderen Gerät warst du angemeldet",
+ "Signed out {n} other devices": {
+  "one": "Auf {n} anderem Gerät abgemeldet",
+  "other": "Auf {n} anderen Geräten abgemeldet"
  }
 }

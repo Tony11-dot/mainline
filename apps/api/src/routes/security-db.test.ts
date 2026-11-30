@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
 
@@ -8,6 +8,12 @@ const run = url ? describe : describe.skip;
 
 const E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1';
 const E4_EPD = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -';
+const D4 = 'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq d3 0 1';
+const D4_EPD = 'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq -';
+
+// The server's own lookup asks Lichess's cloud eval; no request leaves the test.
+const cloudEval = vi.hoisted(() => vi.fn());
+vi.mock('../lib/lichess', async (orig) => ({ ...(await orig<typeof import('../lib/lichess')>()), lichessJson: cloudEval }));
 
 run('sessions and shared evals', () => {
   let app: FastifyInstance;
@@ -32,6 +38,7 @@ run('sessions and shared evals', () => {
     const { schema, closeDb } = await import('../db/client');
     const { eq } = await import('drizzle-orm');
     await (await db()).delete(schema.engineEvals).where(eq(schema.engineEvals.epd, E4_EPD));
+    await (await db()).delete(schema.engineEvals).where(eq(schema.engineEvals.epd, D4_EPD));
     await (await db()).delete(schema.users).where(eq(schema.users.id, userId));
     await app?.close();
     await closeDb();
@@ -121,6 +128,21 @@ run('sessions and shared evals', () => {
       await (await db()).insert(schema.engineEvals).values({ epd: E4_EPD, depth: 0, multipvJson: [], source: 'cloud' });
       expect((await submit(t, 20)).json().result).toBe('stored');
       expect(await stored()).toMatchObject({ source: 'local', depth: 20 });
+    });
+
+    it("replaces a local eval with the server's own cloud lookup, whatever the local depth", async () => {
+      const { schema } = await import('../db/client');
+      const { eq } = await import('drizzle-orm');
+      const { getEval } = await import('../services/evals');
+      const row = async () => (await (await db()).select().from(schema.engineEvals).where(eq(schema.engineEvals.epd, D4_EPD)))[0];
+      // A local eval at the deepest a client can send (24), then a shallower cloud answer (depth 18): the cloud one wins.
+      await (await db()).delete(schema.engineEvals).where(eq(schema.engineEvals.epd, D4_EPD));
+      await (await db()).insert(schema.engineEvals).values({ epd: D4_EPD, depth: 24, multipvJson: [{ moves: ['d7d5'], cp: 999 }], source: 'local' });
+      cloudEval.mockResolvedValueOnce({ fen: D4, knodes: 1, depth: 18, pvs: [{ moves: 'g8f6', cp: 20 }] });
+      const got = await getEval(D4, 1);
+      expect(cloudEval).toHaveBeenCalledTimes(1);
+      expect(got).toMatchObject({ source: 'cloud', depth: 18 });
+      expect(await row()).toMatchObject({ source: 'cloud', depth: 18, multipvJson: [{ moves: ['g8f6'], cp: 20 }] });
     });
   });
 });

@@ -209,6 +209,7 @@
   "End session (Esc)": "End session (Esc)",
   "End the line here": "End the line here",
   "End this plan?": "End this plan?",
+  "Ends your sign-in on every other device. This one stays signed in.": "Ends your sign-in on every other device. This one stays signed in.",
   "Engine": "Engine",
   "Engine 45% · your-rating results 35% · master popularity 20%. Every number comes from Stockfish or real games.": "Engine 45% · your-rating results 35% · master popularity 20%. Every number comes from Stockfish or real games.",
   "Engine analysis": "Engine analysis",
@@ -430,6 +431,7 @@
   "No master games": "No master games",
   "No new moves to learn": "No new moves to learn",
   "No opening matches “{query}”.": "No opening matches “{query}”.",
+  "No other devices were signed in": "No other devices were signed in",
   "No plan yet": "No plan yet",
   "No positions learned yet": "No positions learned yet",
   "No repertoires yet.": "No repertoires yet.",
@@ -622,6 +624,7 @@
   "Sign in with Chess.com": "Sign in with Chess.com",
   "Sign in with Lichess": "Sign in with Lichess",
   "Sign out": "Sign out",
+  "Sign out other devices": "Sign out other devices",
   "Sign-in cancelled": "Sign-in cancelled",
   "Sign-in failed ({code})": "Sign-in failed ({code})",
   "Sign-in took too long — try again": "Sign-in took too long — try again",
@@ -1079,6 +1082,10 @@
   "Show {n} variations": {
     "one": "Show {n} variation",
     "other": "Show {n} variations"
+  },
+  "Signed out {n} other devices": {
+    "one": "Signed out {n} other device",
+    "other": "Signed out {n} other devices"
   },
   "They’ve faced your {move} only {n} times here": {
     "one": "They’ve faced your {move} only once here",

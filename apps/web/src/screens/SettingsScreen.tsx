@@ -4,6 +4,7 @@ import { accountName, SPEEDS, type Speed } from '@mainline/shared';
 import { usePrefs } from '../lib/prefs';
 import { AppearanceSettings } from './settings/AppearanceSettings';
 import { RemindersSettings } from './settings/RemindersSettings';
+import { SignOutOthers } from './settings/SignOutOthers';
 import { LOCALES, intlLocale, msg, t } from '../lib/i18n';
 import { syncNow, useSync } from '../lib/sync';
 import { playSound } from '../lib/sound';
@@ -40,6 +41,7 @@ export function SettingsScreen() {
                 {t('Sign out')}
               </Button>
             </FormRow>
+            <SignOutOthers />
             {me.chesscomVerified ? (
               <FormRow label="Chess.com" hint={t('Your games import from this account.')}>
                 <Pill tone="good" icon={BadgeCheck} size="md">

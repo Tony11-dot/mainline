@@ -1252,5 +1252,12 @@
   "one": "{n} variante",
   "many": "{n} variantes",
   "other": "{n} variantes"
+ },
+ "Sign out other devices": "Se déconnecter des autres appareils",
+ "Ends your sign-in on every other device. This one stays signed in.": "Met fin à votre connexion sur tous les autres appareils. Celui-ci reste connecté.",
+ "No other devices were signed in": "Aucun autre appareil n’était connecté",
+ "Signed out {n} other devices": {
+  "one": "Déconnecté de {n} autre appareil",
+  "other": "Déconnecté de {n} autres appareils"
  }
 }

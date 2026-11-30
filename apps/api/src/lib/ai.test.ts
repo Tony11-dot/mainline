@@ -39,3 +39,27 @@ describe('AI shares', () => {
     expect(await ai.budgetLeft()).toBe(0);
   });
 });
+
+describe('guest network key', () => {
+  it('leaves IPv4 alone and counts IPv4-mapped IPv6 as the IPv4 address', () => {
+    expect(ai.guestNetwork('203.0.113.9')).toBe('203.0.113.9');
+    expect(ai.guestNetwork('::ffff:203.0.113.9')).toBe('203.0.113.9');
+  });
+
+  it('keys IPv6 by its /64, however the address is written', () => {
+    const net = '2001:0db8:0000:0042::/64';
+    expect(ai.guestNetwork('2001:db8:0:42::1')).toBe(net);
+    expect(ai.guestNetwork('2001:db8:0:42:aaaa:bbbb:cccc:dddd')).toBe(net);
+    expect(ai.guestNetwork('2001:DB8:0:42:0:0:0:ffff')).toBe(net);
+    expect(ai.guestNetwork('2001:db8:0:43::1')).not.toBe(net);
+    expect(ai.guestNetwork('::1')).toBe('0000:0000:0000:0000::/64');
+  });
+
+  it('gives every address in a /64 the same caller, and another /64 a different one', () => {
+    const a = guest('2001:db8:5:6:1::1');
+    expect(guest('2001:db8:5:6:2::2')).toEqual(a);
+    expect(guest('2001:db8:5:6:ffff:ffff:ffff:ffff').key).toBe(a.key);
+    expect(guest('2001:db8:5:7::1').key).not.toBe(a.key);
+    expect(a.share).toBe(2);
+  });
+});

@@ -1252,5 +1252,12 @@
   "one": "{n} variante",
   "many": "{n} variantes",
   "other": "{n} variantes"
+ },
+ "Sign out other devices": "Sair dos outros dispositivos",
+ "Ends your sign-in on every other device. This one stays signed in.": "Encerra seu login em todos os outros dispositivos. Este continua conectado.",
+ "No other devices were signed in": "Nenhum outro dispositivo estava conectado",
+ "Signed out {n} other devices": {
+  "one": "Sessão encerrada em {n} outro dispositivo",
+  "other": "Sessão encerrada em {n} outros dispositivos"
  }
 }

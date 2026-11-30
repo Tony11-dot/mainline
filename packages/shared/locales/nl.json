@@ -1251,5 +1251,12 @@
  "{n} variations": {
   "one": "{n} variant",
   "other": "{n} varianten"
+ },
+ "Sign out other devices": "Uitloggen op andere apparaten",
+ "Ends your sign-in on every other device. This one stays signed in.": "Beëindigt je sessie op alle andere apparaten. Dit apparaat blijft ingelogd.",
+ "No other devices were signed in": "Er was op geen enkel ander apparaat ingelogd",
+ "Signed out {n} other devices": {
+  "one": "Uitgelogd op {n} ander apparaat",
+  "other": "Uitgelogd op {n} andere apparaten"
  }
 }

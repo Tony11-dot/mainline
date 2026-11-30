@@ -1251,5 +1251,12 @@
  "{n} variations": {
   "one": "{n} varyant",
   "other": "{n} varyant"
+ },
+ "Sign out other devices": "Diğer cihazlardan çıkış yap",
+ "Ends your sign-in on every other device. This one stays signed in.": "Diğer tüm cihazlardaki oturumunu sonlandırır. Bu cihazda oturum açık kalır.",
+ "No other devices were signed in": "Başka hiçbir cihazda oturum açık değildi",
+ "Signed out {n} other devices": {
+  "one": "{n} diğer cihazdan çıkış yapıldı",
+  "other": "{n} diğer cihazdan çıkış yapıldı"
  }
 }
