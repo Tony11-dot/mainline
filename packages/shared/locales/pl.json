@@ -1396,7 +1396,7 @@
  },
  "Sign out other devices": "Wyloguj z innych urządzeń",
  "Ends your sign-in on every other device. This one stays signed in.": "Kończy logowanie na wszystkich innych urządzeniach. To urządzenie pozostanie zalogowane.",
- "No other devices were signed in": "Na żadnym innym urządzeniu nie byłeś zalogowany",
+ "No other devices were signed in": "Żadne inne urządzenie nie było zalogowane",
  "Signed out {n} other devices": {
   "one": "Wylogowano z {n} innego urządzenia",
   "few": "Wylogowano z {n} innych urządzeń",

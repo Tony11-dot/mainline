@@ -1253,7 +1253,7 @@
   "other": "{n} वैरिएशन"
  },
  "Sign out other devices": "दूसरे डिवाइस से साइन आउट करें",
- "Ends your sign-in on every other device. This one stays signed in.": "बाकी सभी डिवाइस पर आपका साइन-इन खत्म हो जाता है। यह डिवाइस साइन इन रहेगा।",
+ "Ends your sign-in on every other device. This one stays signed in.": "बाकी सभी डिवाइस पर आपका साइन-इन खत्म कर देता है। इस डिवाइस पर आप साइन इन रहेंगे।",
  "No other devices were signed in": "किसी और डिवाइस पर साइन इन नहीं था",
  "Signed out {n} other devices": {
   "one": "{n} दूसरे डिवाइस से साइन आउट किया गया",
