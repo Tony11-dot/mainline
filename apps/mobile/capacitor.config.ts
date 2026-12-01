@@ -16,7 +16,9 @@ const config: CapacitorConfig = {
     backgroundColor: '#F2F4F9FF',
   },
   plugins: {
-    SplashScreen: { launchShowDuration: 3000, launchAutoHide: false, backgroundColor: '#F2F4F9FF', showSpinner: false },
+    // No backgroundColor here: the plugin would paint the launch screen light in dark mode. The native launch
+    // screen's own colour (light and dark) is the animation's first frame.
+    SplashScreen: { launchShowDuration: 3000, launchAutoHide: false, showSpinner: false },
     LocalNotifications: { smallIcon: 'ic_stat_mainline', iconColor: '#072EB8' },
   },
 };

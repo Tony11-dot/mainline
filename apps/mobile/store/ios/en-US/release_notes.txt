@@ -1,1 +1,1 @@
-A new launch animation, drawn by the app itself.
+The launch animation now draws the knight itself, stroke by stroke, on a plain background, with no still logo before it.

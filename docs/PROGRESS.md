@@ -483,3 +483,7 @@ Visual checks: `VISUAL=1 pnpm e2e visual` (add `--update-snapshots` after an int
 
 ## 1.0.4: a new launch animation (2026-12-01)
 - **A new launch animation, drawn by the app itself.** The opening is now drawn in code instead of played from a video-style file: the same knight and MainLine lettering, the same timing, but sharper on every screen, in light and dark, and it follows your theme colour exactly. Tap to skip, as before; with Reduce Motion on, it simply fades in.
+
+## 1.0.5: the knight draws itself at launch (2026-12-01)
+- **The launch builds the knight.** Instead of growing the finished knight from a point, the opening now draws it stroke by stroke: the crest of the neck, then the brow and muzzle, the curl of the throat, and the three flourishes at the foot, before MainLine is lettered beside it. Same timing, same hand-off; tap to skip, and Reduce Motion still just fades in.
+- **A plain first frame.** The native launch screen on iPhone, iPad and Android is now only the background colour (light and dark), matching the animation's first frame, so no finished logo flashes before it draws.
