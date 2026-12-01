@@ -2,10 +2,9 @@
 //   brand/app-icon.png              → PWA/iOS/Android/desktop app icons
 //   brand/mark.png                  → in-app knight mark (tinted to the theme via CSS mask), splash
 //   brand/wordmark.png              → "MainLine" lockup
-//   brand/launch-animation.source.json → public/launch.json with the Jitter watermark removed
 // Usage: node scripts/brand.mjs
 import sharp from 'sharp';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync } from 'node:fs';
 
 const root = new URL('..', import.meta.url).pathname;
 const B = (f) => `${root}brand/${f}`;
@@ -96,65 +95,8 @@ for (const [dpi, size] of [['mdpi', 24], ['hdpi', 36], ['xhdpi', 48], ['xxhdpi',
   );
 }
 
-// --- Launch animation: strip the Jitter free-tier watermark, centre the artwork -------------
-/**
- * Where the finished lockup (knight + wordmark) sits in the Jitter export, measured on its final frame
- * as the bounding box of every non-background pixel at the canvas's own size (1280×720): its visual
- * centre is 37.5 px left of and 5.5 px below the canvas centre. Re-measure after a new export.
- */
-const LAUNCH_OFFSET = { dx: 37.5, dy: -5.5 };
-const anim = JSON.parse(readFileSync(B('launch-animation.source.json'), 'utf8'));
-writeFileSync(`${pub}launch.json`, JSON.stringify(centerArtwork(stripJitterWatermark(anim), LAUNCH_OFFSET)));
-
-/** Moves the whole scene by (dx, dy): every layer hangs off root layers, so shifting those shifts it all. */
-export function centerArtwork(doc, { dx, dy }) {
-  const d = structuredClone(doc);
-  for (const l of d.layers) {
-    if (l.parent !== undefined) continue;
-    l.ks ??= {};
-    const p = l.ks.p;
-    if (p && p.a === 1 && Array.isArray(p.k)) {
-      for (const kf of p.k) for (const key of ['s', 'e']) if (Array.isArray(kf[key])) kf[key] = [kf[key][0] + dx, kf[key][1] + dy, ...kf[key].slice(2)];
-    } else {
-      const k = p && Array.isArray(p.k) ? p.k : [0, 0];
-      l.ks.p = { a: 0, k: [k[0] + dx, k[1] + dy, ...k.slice(2)] };
-    }
-  }
-  return d;
-}
-
-/**
- * Jitter's free export bakes "jitter.video" into the composition as outlined vector letterforms: a
- * precomp layer parented to a static null pinned near the bottom-right corner. It's paths, not text or
- * an image, so it doesn't show up by name. We remove that null, the layers parented to it, and the
- * precomp assets they (exclusively) reference. Everything else is left untouched.
- */
-export function stripJitterWatermark(doc) {
-  const d = structuredClone(doc);
-  const isStaticCornerNull = (l) => {
-    if (l.ty !== 3) return false;
-    const k = l.ks?.p?.k;
-    return Array.isArray(k) && typeof k[0] === 'number' && k[0] > d.w * 0.75 && k[1] > d.h * 0.8;
-  };
-  const nulls = d.layers.filter(isStaticCornerNull).filter((n) => d.layers.some((l) => l.parent === n.ind && l.ty === 0));
-  if (nulls.length !== 1) throw new Error(`expected exactly one watermark anchor, found ${nulls.length}`);
-  const anchor = nulls[0];
-  const children = d.layers.filter((l) => l.parent === anchor.ind);
-  const assetIds = new Set();
-  const collect = (id) => {
-    if (assetIds.has(id)) return;
-    assetIds.add(id);
-    for (const l of d.assets.find((a) => a.id === id)?.layers ?? []) if (l.refId) collect(l.refId);
-  };
-  for (const c of children) if (c.refId) collect(c.refId);
-  // Only remove assets nothing else uses.
-  const keptLayers = d.layers.filter((l) => l !== anchor && !children.includes(l));
-  const stillUsed = JSON.stringify([keptLayers, d.assets.filter((a) => !assetIds.has(a.id))]);
-  for (const id of assetIds) if (stillUsed.includes(`"refId":"${id}"`)) assetIds.delete(id);
-  d.layers = keptLayers;
-  d.assets = d.assets.filter((a) => !assetIds.has(a.id));
-  return d;
-}
+// The launch animation is drawn in code: scripts/launch-geometry.mjs builds apps/web/src/launch/scene.ts from
+// brand/launch-animation.source.json (the Jitter export, kept as the source of truth for the choreography).
 
 // Web Push badge: the status-bar glyph Android shows for a web notification — a white silhouette on
 // transparent (the system tints it), like the native ic_stat icon above.

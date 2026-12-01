@@ -9,9 +9,8 @@ test('launch animation plays, is watermark-free, and hands off to the app', asyn
   const launch = page.getByTestId('launch-screen');
   await expect(launch).toBeVisible();
   await expect(launch.locator('svg').first()).toBeVisible();
-  // The Jitter watermark precomp is gone from the shipped animation.
-  const anim = await (await page.request.get('/launch.json')).json();
-  expect(anim.layers.some((l: { ind: number }) => l.ind === 3)).toBe(false);
+  // Drawn in code: the knight and all eight letters of MainLine are SVG paths, no Lottie JSON involved.
+  await expect(launch.locator('svg path')).toHaveCount(2 + 8);
   await expect(launch).toHaveCount(0, { timeout: 6000 });
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
 });

@@ -1,24 +1,23 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
-import { BAKED, hexToRgb, recolor, tintEmbeddedImages } from './recolor';
 
 /** Whether the launch animation is on screen — native chrome (the iOS tab bar) stays hidden meanwhile. */
 export const useLaunch = create<{ active: boolean }>(() => ({ active: false }));
 
-type LottiePlayer = typeof import('lottie-web').default;
+// The artwork and its timeline load as their own chunk, so the app's first-load JS stays small.
+const LaunchArt = lazy(() => import('./LaunchArt').then((m) => ({ default: m.LaunchArt })));
 
 /**
- * The launch animation: the theme's own background, nothing else, and the Jitter scene (watermark
- * stripped and its artwork centred at build time by scripts/brand.mjs) recoloured to the theme and
- * played once with aspect-fit in the exact middle of the screen. Then a short fade to the app. It can
- * never trap the user: tap/Escape skips, and a safety timer hands off even if the player never
- * reports completion.
+ * The launch animation: the theme's own background and the MainLine lockup drawn in code (SVG paths
+ * from the Jitter export, moved by a pure timeline), filled with the theme accent, aspect-fit in the
+ * exact middle of the screen. Then a short fade to the app. It can never trap the user: tap/Escape
+ * skips, and a safety timer hands off even if the artwork never loads or reports completion.
  */
 export function LaunchScreen({ onDone }: { onDone: () => void }) {
-  const host = useRef<HTMLDivElement>(null);
   const [leaving, setLeaving] = useState(false);
   const done = useRef(false);
   const reduceMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const [accent] = useState(() => getComputedStyle(document.documentElement).getPropertyValue('--theme-accent-hex').trim() || '#072EB8');
 
   const finish = () => {
     if (done.current) return;
@@ -28,56 +27,13 @@ export function LaunchScreen({ onDone }: { onDone: () => void }) {
   };
 
   useEffect(() => {
-    let anim: { destroy(): void } | undefined;
-    let safety: ReturnType<typeof setTimeout> | undefined;
-    let cancelled = false;
-
-    (async () => {
-      const css = getComputedStyle(document.documentElement);
-      const accent = css.getPropertyValue('--theme-accent-hex').trim() || '#072EB8';
-      const surface = css.getPropertyValue('--theme-surface-hex').trim() || '#F2F4F9';
-      let doc: { op: number; fr: number; assets?: { p?: string }[] };
-      try {
-        doc = await (await fetch('/launch.json')).json();
-      } catch {
-        finish();
-        return;
-      }
-      const a = hexToRgb(accent);
-      recolor(doc, BAKED.canvas, hexToRgb(surface));
-      recolor(doc, BAKED.wordmark, a);
-      recolor(doc, BAKED.navy, a);
-      recolor(doc, BAKED.brandBlue, a);
-      await tintEmbeddedImages(doc, accent);
-      const lottie = ((await import('lottie-web/build/player/lottie_light')) as unknown as { default: LottiePlayer }).default;
-      if (cancelled || !host.current) return;
-      const durationMs = (doc.op / doc.fr) * 1000;
-      safety = setTimeout(finish, durationMs + 1200);
-      const item = lottie.loadAnimation({
-        container: host.current,
-        renderer: 'svg',
-        loop: false,
-        autoplay: !reduceMotion,
-        animationData: doc,
-        rendererSettings: { preserveAspectRatio: 'xMidYMid meet', progressiveLoad: false },
-      });
-      anim = item;
-      if (reduceMotion) {
-        item.addEventListener('DOMLoaded', () => item.goToAndStop(doc.op - 1, true));
-        safety = setTimeout(finish, 700);
-      } else {
-        item.addEventListener('complete', finish);
-        item.addEventListener('data_failed', finish);
-      }
-    })();
-
+    // The whole choreography is 2.6 s; this only matters if the artwork chunk never loads or stalls.
+    const safety = setTimeout(finish, reduceMotion ? 1800 : 5000);
     const skip = (e: KeyboardEvent) => e.key === 'Escape' && finish();
     window.addEventListener('keydown', skip);
     return () => {
-      cancelled = true;
       clearTimeout(safety);
       window.removeEventListener('keydown', skip);
-      anim?.destroy();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -92,7 +48,11 @@ export function LaunchScreen({ onDone }: { onDone: () => void }) {
       data-testid="launch-screen"
     >
       {/* The 16:9 scene's artwork sits in its middle ~40%: on portrait screens zoom into the empty margins. */}
-      <div ref={host} className="relative aspect-video w-full max-w-[min(100vw,177.78dvh)] portrait:scale-[1.7]" />
+      <div className="relative aspect-video w-full max-w-[min(100vw,177.78dvh)] portrait:scale-[1.7]" style={{ color: accent }}>
+        <Suspense fallback={null}>
+          <LaunchArt reduceMotion={reduceMotion} onEnd={finish} />
+        </Suspense>
+      </div>
     </div>
   );
 }

@@ -480,3 +480,6 @@ Visual checks: `VISUAL=1 pnpm e2e visual` (add `--update-snapshots` after an int
 - **Switching accounts.** Signing in as a different person on the same phone or computer now loads that person's whole library instead of skipping what they had before.
 - **Clearer words.** "Sign out other devices" reads better in Polish and Hindi.
 - **Behind the scenes.** Every known security warning in the app's building blocks is fixed.
+
+## 1.0.4: a new launch animation (2026-12-01)
+- **A new launch animation, drawn by the app itself.** The opening is now drawn in code instead of played from a video-style file: the same knight and MainLine lettering, the same timing, but sharper on every screen, in light and dark, and it follows your theme colour exactly. Tap to skip, as before; with Reduce Motion on, it simply fades in.

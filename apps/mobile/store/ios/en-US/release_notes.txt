@@ -1,5 +1,1 @@
-Why this move:
-- When you miss a move in a ready-made opening, you now get a one-line reason for it, in all 20 languages.
-- Signing in as a different person on the same device now loads that person's whole library.
-- Clearer wording for "Sign out other devices" in Polish and Hindi.
-- Updated building blocks, with every known security warning fixed.
+A new launch animation, drawn by the app itself.
