@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { CALM_TOTAL_MS, CANVAS, LAUNCH_DURATION_MS, calmOpacity, launchPose } from './timeline';
 import { LETTERS, MARK } from './scene';
+import { BUILD_PIECES, BUILD_STROKE } from './build';
 
 /**
  * The launch lockup drawn in code: SVG paths from the Jitter export, positioned every frame from the
@@ -12,6 +13,7 @@ export function LaunchArt({ reduceMotion, onEnd }: { reduceMotion: boolean; onEn
   const mark = useRef<SVGGElement>(null);
   const group = useRef<SVGGElement>(null);
   const letters = useRef<(SVGPathElement | null)[]>([]);
+  const strokes = useRef<(SVGPathElement | null)[]>([]);
 
   useEffect(() => {
     let raf = 0;
@@ -24,6 +26,12 @@ export function LaunchArt({ reduceMotion, onEnd }: { reduceMotion: boolean; onEn
         'transform',
         `translate(${pose.mark.x} ${pose.mark.y}) scale(${pose.mark.scale}) scale(${k}) translate(${-MARK.box / 2} ${-MARK.box / 2})`,
       );
+      pose.build.forEach((p, i) => {
+        const el = strokes.current[i];
+        if (!el) return;
+        el.setAttribute('stroke-dashoffset', String(1 - (reduceMotion ? 1 : p)));
+        el.setAttribute('visibility', reduceMotion || p > 0 ? 'visible' : 'hidden');
+      });
       group.current?.setAttribute('transform', `translate(${pose.group.x} ${pose.group.y})`);
       pose.letters.forEach((l, i) => {
         const el = letters.current[i];
@@ -55,9 +63,34 @@ export function LaunchArt({ reduceMotion, onEnd }: { reduceMotion: boolean; onEn
   return (
     <svg ref={svg} viewBox={`0 0 ${CANVAS.w} ${CANVAS.h}`} preserveAspectRatio="xMidYMid meet" className="block h-full w-full" fill="currentColor" aria-hidden>
       <g ref={mark} transform={`translate(${CANVAS.w / 2} ${CANVAS.h / 2}) scale(0)`} fillRule="evenodd">
-        {MARK.layers.map((l, i) => (
-          <path key={i} d={l.d} fillOpacity={l.o} />
-        ))}
+        <defs>
+          {/* The knight is revealed through strokes drawn along its own centre lines: it builds itself. */}
+          <mask id="ml-build" maskUnits="userSpaceOnUse" x={0} y={0} width={MARK.box} height={MARK.box}>
+            {BUILD_PIECES.map((b, i) => (
+              <path
+                key={b.name}
+                ref={(el) => {
+                  strokes.current[i] = el;
+                }}
+                d={b.d}
+                pathLength={1}
+                fill="none"
+                stroke="#fff"
+                strokeWidth={BUILD_STROKE}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeDasharray="1 1"
+                strokeDashoffset={1}
+                visibility="hidden"
+              />
+            ))}
+          </mask>
+        </defs>
+        <g mask="url(#ml-build)">
+          {MARK.layers.map((l, i) => (
+            <path key={i} d={l.d} fillOpacity={l.o} />
+          ))}
+        </g>
       </g>
       <g ref={group}>
         {LETTERS.map((l, i) => (

@@ -9,8 +9,8 @@ test('launch animation plays, is watermark-free, and hands off to the app', asyn
   const launch = page.getByTestId('launch-screen');
   await expect(launch).toBeVisible();
   await expect(launch.locator('svg').first()).toBeVisible();
-  // Drawn in code: the knight and all eight letters of MainLine are SVG paths, no Lottie JSON involved.
-  await expect(launch.locator('svg path')).toHaveCount(2 + 8);
+  // Drawn in code: the knight (its two layers, revealed by six drawn strokes) and all eight letters of MainLine are SVG paths, no Lottie JSON involved.
+  await expect(launch.locator('svg path')).toHaveCount(2 + 6 + 8);
   await expect(launch).toHaveCount(0, { timeout: 6000 });
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
 });

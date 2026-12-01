@@ -1,11 +1,12 @@
 /**
  * The launch animation as a pure function of time. Every number comes from the Jitter export
  * (`scene.ts`, generated from brand/launch-animation.source.json), so the choreography stays the
- * designer's: the knight scales up in place, glides left, and the letters of MainLine cascade in from
+ * designer's: the knight draws itself in place, stroke by stroke, then glides left, and the letters of MainLine cascade in from
  * the knight outward, each sliding into place while it fades up. Nothing here touches the DOM —
  * `LaunchArt.tsx` samples it every frame, and the tests read the export itself and compare.
  */
 import { EASE, GROUP, LETTERS, MARK, SOURCE } from './scene';
+import { BUILD_PIECES } from './build';
 
 /**
  * The export's artwork is not centred on its canvas: its finished lockup (knight + wordmark) sits this
@@ -51,13 +52,19 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number): (t:
 
 export const jitterEase = cubicBezier(EASE[0], EASE[1], EASE[2], EASE[3]);
 
+/** The knight builds itself between these frames; the glide starts right after. */
+const BUILD_START = Math.min(...BUILD_PIECES.map((b) => b.t0));
+const BUILD_END = Math.max(...BUILD_PIECES.map((b) => b.t1));
+
 const frames = (ms: number) => ms / FRAME_MS;
 const progress = (f: number, t0: number, t1: number) => Math.min(1, Math.max(0, (f - t0) / (t1 - t0)));
 const between = (a: number, b: number, p: number) => a + (b - a) * p;
 
 export interface LaunchPose {
-  /** The knight's centre in canvas units, and its scale (0 to 1). */
+  /** The knight's centre in canvas units, and its scale (a slight settle, 0.94 to 1). */
   mark: { x: number; y: number; scale: number };
+  /** How much of each stroke of the knight has been drawn (0 to 1), in `BUILD_PIECES` order. */
+  build: number[];
   /** Where the letters' group sits (letters add their own x). */
   group: { x: number; y: number };
   /** Each letter, left to right: horizontal offset inside the group, and opacity 0 to 1. */
@@ -74,8 +81,10 @@ export function launchPose(ms: number): LaunchPose {
     mark: {
       x: between(MARK.glide.x0, MARK.glide.x1, glide) + dx,
       y: MARK.y + dy,
-      scale: jitterEase(progress(f, MARK.intro.t0, MARK.intro.t1)),
+      // The knight is drawn, not scaled up: it only settles a little as the last strokes land.
+      scale: between(0.94, 1, jitterEase(progress(f, BUILD_START, BUILD_END))),
     },
+    build: BUILD_PIECES.map((b) => jitterEase(progress(f, b.t0, b.t1))),
     group: { x: between(GROUP.x0, GROUP.x1, groupGlide) + dx, y: GROUP.y + dy },
     letters: LETTERS.map((l) => ({
       x: between(l.x0, l.x1, jitterEase(progress(f, l.tx, l.tx1))),
