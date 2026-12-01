@@ -1,1 +1,1 @@
-The launch animation now draws the knight itself, stroke by stroke, on a plain background, with no still logo before it.
+A new launch animation, drawn by the app itself. The knight now draws itself at launch, stroke by stroke. Sign-in and reminder security is improved.

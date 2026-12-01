@@ -487,3 +487,4 @@ Visual checks: `VISUAL=1 pnpm e2e visual` (add `--update-snapshots` after an int
 ## 1.0.5: the knight draws itself at launch (2026-12-01)
 - **The launch builds the knight.** Instead of growing the finished knight from a point, the opening now draws it stroke by stroke: the crest of the neck, then the brow and muzzle, the curl of the throat, and the three flourishes at the foot, before MainLine is lettered beside it. Same timing, same hand-off; tap to skip, and Reduce Motion still just fades in.
 - **A plain first frame.** The native launch screen on iPhone, iPad and Android is now only the background colour (light and dark), matching the animation's first frame, so no finished logo flashes before it draws.
+- **Safer sign-in and reminders.** Reminders are tied to the account that set them and are released when you sign out, and the app's pages now run only our own scripts.
