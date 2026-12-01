@@ -8,6 +8,7 @@ import { decryptSecret, encryptSecret, randomToken, safeEqual, sha256b64url, sig
 import { createSession, currentUser, destroyOtherSessions, destroySession, requireUser, setSessionCookie, type User } from '../lib/session';
 import { USER_AGENT } from '../lib/lichess';
 import { limit } from '../lib/rateLimit';
+import { securityEvent } from '../lib/securityLog';
 import { Lru } from '../lib/lru';
 import { appleRefreshToken, revokeAppleToken, verifyAppleIdentityToken } from '../lib/apple';
 
@@ -107,6 +108,7 @@ export async function authRoutes(app: FastifyInstance) {
     const c = raw ? verify<OAuthCookie>(raw) : undefined;
     reply.clearCookie(OAUTH_COOKIE, { path: '/api/auth' });
     const fail = (why: string) => {
+      if (why !== 'cancelled') securityEvent(req.log, 'sign_in_failed', { provider, reason: why });
       // Apps get the error back through their own scheme, so the in-app browser closes.
       if (c?.n) return reply.redirect(`${c.n === 2 ? DESKTOP_SCHEME : NATIVE_SCHEME}://auth?auth_error=${encodeURIComponent(why)}`);
       const r = c?.r ?? '/';
@@ -123,6 +125,7 @@ export async function authRoutes(app: FastifyInstance) {
     }
     if (typeof user === 'string') return fail(user);
     const session = await createSession(user.id);
+    securityEvent(req.log, 'sign_in', { provider, userId: user.id });
     if (c.n) {
       const oneTime = randomToken(24);
       nativeCodes.set(oneTime, session);
@@ -179,11 +182,16 @@ export async function authRoutes(app: FastifyInstance) {
       .object({ identityToken: z.string().min(20).max(8000), nonce: z.string().min(16).max(200), name: z.string().max(80).optional(), authorizationCode: z.string().max(500).optional() })
       .parse(req.body);
     const claims = await verifyAppleIdentityToken(body.identityToken, body.nonce);
-    if (!claims) throw Object.assign(new Error('Apple sign-in could not be verified'), { statusCode: 401 });
+    if (!claims) {
+      securityEvent(req.log, 'sign_in_failed', { provider: 'apple', reason: 'unverified' });
+      throw Object.assign(new Error('Apple sign-in could not be verified'), { statusCode: 401 });
+    }
     // The refresh token only exists so deleting the account can revoke Apple access; sign-in works without it.
     const refresh = body.authorizationCode ? await appleRefreshToken(body.authorizationCode).catch(() => undefined) : undefined;
     const user = await upsertAppleUser(claims.sub, body.name?.trim() || undefined, refresh ? encryptSecret(refresh) : undefined);
-    return { token: await createSession(user.id) };
+    const token = await createSession(user.id);
+    securityEvent(req.log, 'sign_in', { provider: 'apple', userId: user.id });
+    return { token };
   });
 
   /** Native apps trade the one-time code from the custom-scheme redirect for a bearer session token. */
@@ -203,7 +211,9 @@ export async function authRoutes(app: FastifyInstance) {
   /** "Sign out other devices": every other session of this account ends; this one stays. */
   app.post('/api/auth/logout-others', limit(10), async (req) => {
     const u = await requireUser(req);
-    return { signedOut: await destroyOtherSessions(req, u) };
+    const signedOut = await destroyOtherSessions(req, u);
+    securityEvent(req.log, 'sign_out_others', { userId: u.id, sessions: signedOut });
+    return { signedOut };
   });
 
   app.get('/api/me', async (req) => {
@@ -249,6 +259,7 @@ export async function authRoutes(app: FastifyInstance) {
     }
     const db = getDb()!;
     await db.delete(schema.users).where(eq(schema.users.id, u.id));
+    securityEvent(req.log, 'account_deleted', { userId: u.id });
     await destroySession(req, reply);
     return { deleted: true };
   });

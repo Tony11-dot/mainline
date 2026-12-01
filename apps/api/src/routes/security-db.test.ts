@@ -15,6 +15,13 @@ const D4_EPD = 'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq -';
 const cloudEval = vi.hoisted(() => vi.fn());
 vi.mock('../lib/lichess', async (orig) => ({ ...(await orig<typeof import('../lib/lichess')>()), lichessJson: cloudEval }));
 
+// Spy on the real function: the events must be raised, and still logged.
+const securityEvents = vi.hoisted(() => vi.fn());
+vi.mock('../lib/securityLog', async (orig) => {
+  const real = await orig<typeof import('../lib/securityLog')>();
+  return { ...real, securityEvent: (...args: Parameters<typeof real.securityEvent>) => (securityEvents(...args.slice(1)), real.securityEvent(...args)) };
+});
+
 run('sessions and shared evals', () => {
   let app: FastifyInstance;
   let userId = '';
@@ -79,8 +86,24 @@ run('sessions and shared evals', () => {
       expect(await me(phone)).toBeNull();
       expect(await me(theirs)).toMatchObject({ id: stranger!.id }); // another account is untouched
       expect((await app.inject({ method: 'POST', url: '/api/auth/logout-others' })).statusCode).toBe(401);
+      expect(securityEvents).toHaveBeenCalledWith('sign_out_others', { userId, sessions: res.json().signedOut });
       const { eq } = await import('drizzle-orm');
       await (await db()).delete(schema.users).where(eq(schema.users.id, stranger!.id));
+    });
+  });
+
+  describe('account deletion', () => {
+    it('deletes the account, ends its session and raises a security event', async () => {
+      const { createSession } = await import('../lib/session');
+      const { schema } = await import('../db/client');
+      const { eq } = await import('drizzle-orm');
+      const [gone] = await (await db()).insert(schema.users).values({ lichessUsername: `t_${randomUUID()}` }).returning();
+      const token = await createSession(gone!.id);
+      const res = await app.inject({ method: 'DELETE', url: '/api/me', headers: auth(token) });
+      expect(res.json()).toEqual({ deleted: true });
+      expect(await me(token)).toBeNull();
+      expect(await (await db()).select().from(schema.users).where(eq(schema.users.id, gone!.id))).toHaveLength(0);
+      expect(securityEvents).toHaveBeenCalledWith('account_deleted', { userId: gone!.id });
     });
   });
 

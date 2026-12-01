@@ -5,6 +5,7 @@ import { api, apiUrl, sessionToken } from './api';
 import { platform } from '../platform';
 import { toast } from '../ui/toast';
 import { t } from './i18n';
+import { releaseWebPush } from './push';
 
 interface AuthState {
   me: Me | null;
@@ -33,6 +34,7 @@ export const useAuth = create<AuthState>((set) => ({
     }
   },
   logout: async () => {
+    await releaseWebPush();
     await api('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
     sessionToken.set(null);
     set({ me: null });

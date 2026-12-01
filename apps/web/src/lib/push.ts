@@ -36,6 +36,17 @@ export async function clearShownReminders() {
   }
 }
 
+/**
+ * Signing out: this device's reminders belong to the account, so end them on the server (while still signed in)
+ * and forget the endpoint. The next sync subscribes the same browser subscription again, as a guest.
+ */
+export async function releaseWebPush() {
+  const endpoint = local.get(KEYS.webPushEndpoint);
+  if (!endpoint) return;
+  await api('/api/push/unsubscribe', { method: 'POST', json: { endpoint } }).catch(() => undefined);
+  local.set(KEYS.webPushEndpoint, null);
+}
+
 /** Subscribes (asking permission when needed) or updates the server with the latest due count. */
 export async function registerWebPush(plan: ReminderPlan): Promise<'scheduled' | 'denied' | 'unsupported'> {
   if (!pushSupported()) return 'unsupported';

@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { ZodError } from 'zod';
 import { env, MissingConfigError } from './env';
 import { getDb } from './db/client';
+import { contentSecurityPolicy } from './lib/csp';
 
 const NATIVE_ORIGINS = [
   'capacitor://localhost',
@@ -58,6 +59,10 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
   // Opt-in per route: see lib/rateLimit.ts.
   await app.register(fastifyRateLimit, { global: false });
 
+  const dist = webDistDir();
+  const indexHtml = dist ? absoluteSocialMeta(readFileSync(path.join(dist, 'index.html'), 'utf8'), env.PUBLIC_URL) : undefined;
+  const csp = contentSecurityPolicy(indexHtml);
+
   // Cross-origin isolation → SharedArrayBuffer → multi-threaded Stockfish on the web.
   app.addHook('onSend', async (req, reply) => {
     reply.header('Cross-Origin-Opener-Policy', 'same-origin');
@@ -65,8 +70,8 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
     reply.header('Cross-Origin-Resource-Policy', req.url.startsWith('/api/') ? 'cross-origin' : 'same-origin');
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
-    // No framing (clickjacking), no plugins, no <base> hijacking. Scripts stay governed by same-origin + COEP.
-    reply.header('Content-Security-Policy', "frame-ancestors 'none'; object-src 'none'; base-uri 'self'");
+    // Own scripts only (no injected or inline ones), no framing, no plugins, no <base> hijacking: see lib/csp.ts.
+    reply.header('Content-Security-Policy', csp);
     reply.header('X-Frame-Options', 'DENY');
     reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
     if (env.PUBLIC_URL.startsWith('https://')) reply.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -104,9 +109,7 @@ export async function buildApp(opts: { logger?: boolean } = {}): Promise<Fastify
 
   await registerRoutes(app);
 
-  const dist = webDistDir();
-  if (dist) {
-    const indexHtml = absoluteSocialMeta(readFileSync(path.join(dist, 'index.html'), 'utf8'), env.PUBLIC_URL);
+  if (dist && indexHtml) {
     await app.register(fastifyStatic, {
       root: dist,
       wildcard: false,
