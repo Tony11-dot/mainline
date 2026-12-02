@@ -20,7 +20,7 @@ function within<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
  * Lichess's cloud one request at a time and get `waitMs` between them all: whatever misses the deadline
  * comes back as "not analysed" (the device's engine fills in) and lands in the cache for the next request.
  */
-export async function getGuide(p: { fen: string; ratings?: number[]; speeds?: string[]; evals: boolean }, token: string | undefined, waitMs = 3500): Promise<GuideBundle> {
+export async function getGuide(p: { fen: string; ratings?: number[]; speeds?: string[]; evals: boolean; guestIp?: string }, token: string | undefined, waitMs = 3500): Promise<GuideBundle> {
   const epd = toEpd(p.fen);
   const key = `${epd}|${p.ratings?.join(',')}|${p.speeds?.join(',')}|${p.evals ? 1 : 0}`;
   const h = hot.get(key);
@@ -29,8 +29,8 @@ export async function getGuide(p: { fen: string; ratings?: number[]; speeds?: st
   const fen = epdToFen(epd);
   const quiet = <T>(x: Promise<T>) => x.catch(() => undefined);
   const [lichess, masters] = await Promise.all([
-    quiet(getExplorer({ source: 'lichess', fen, ratings: p.ratings, speeds: p.speeds }, token)),
-    quiet(getExplorer({ source: 'masters', fen }, token)),
+    quiet(getExplorer({ source: 'lichess', fen, ratings: p.ratings, speeds: p.speeds }, token, p.guestIp)),
+    quiet(getExplorer({ source: 'masters', fen }, token, p.guestIp)),
   ]);
   const bundle: GuideBundle = { epd, lichess: lichess as ExplorerData | undefined, masters: masters as ExplorerData | undefined };
   let complete = !!lichess && !!masters;

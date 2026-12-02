@@ -21,6 +21,9 @@ export class Lru<V> {
     this.map.set(k, { v, exp: Date.now() + ttlMs });
     while (this.map.size > this.max) this.map.delete(this.map.keys().next().value!);
   }
+  clear() {
+    this.map.clear();
+  }
   delete(k: string) {
     this.map.delete(k);
   }

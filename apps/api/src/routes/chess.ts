@@ -30,6 +30,7 @@ export async function chessRoutes(app: FastifyInstance) {
         speeds: parseSpeedsCsv(q.speeds),
       },
       explorerToken(user),
+      user ? undefined : req.ip,
     );
     reply.header('Cache-Control', 'private, max-age=3600');
     return data;
@@ -42,7 +43,7 @@ export async function chessRoutes(app: FastifyInstance) {
     assertFen(q.fen);
     const user = await currentUser(req);
     const data = await getGuide(
-      { fen: q.fen, ratings: parseRatingsCsv(q.ratings), speeds: parseSpeedsCsv(q.speeds), evals: q.evals === '1' },
+      { fen: q.fen, ratings: parseRatingsCsv(q.ratings), speeds: parseSpeedsCsv(q.speeds), evals: q.evals === '1', guestIp: user ? undefined : req.ip },
       explorerToken(user),
     );
     reply.header('Cache-Control', 'private, max-age=3600');
