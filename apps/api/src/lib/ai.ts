@@ -170,10 +170,34 @@ export async function pruneAiShares() {
 }
 
 export class AiResting extends Error {
-  /** `own`: this caller's share is spent (others can still ask); otherwise the overall ceiling is. */
-  constructor(public readonly own = false) {
-    super(own ? 'You have used your share of coach answers for today. Back tomorrow.' : 'The coach is resting — daily AI budget reached. Back tomorrow.');
+  /**
+   * `own`: this caller's share is spent (others can still ask); otherwise the overall ceiling is.
+   * `why` picks the message when the reason is narrower than that: all guests' room spent, or a burst.
+   */
+  constructor(public readonly own = false, why?: 'guests' | 'busy') {
+    super(
+      why === 'busy'
+        ? 'The coach is busy right now. Try again in a minute.'
+        : why === 'guests'
+          ? 'Guests have used today\'s coach answers. Sign in for your own share, or come back tomorrow.'
+          : own
+            ? 'You have used your share of coach answers for today. Back tomorrow.'
+            : 'The coach is resting — daily AI budget reached. Back tomorrow.',
+    );
   }
+}
+
+/** Every guest together counts against this one share, so anonymous use leaves room for signed-in users. */
+const GUESTS: AiCaller = { key: 'guests', share: 0 };
+const isGuest = (caller: AiCaller) => caller.key.startsWith('ip:');
+
+/** Answers started in the last minute, across everyone (one API replica, so memory is enough). */
+let burst: number[] = [];
+export function takeBurst(now = Date.now()): boolean {
+  burst = burst.filter((t) => now - t < 60_000);
+  if (burst.length >= env.AI_BURST_PER_MINUTE) return false;
+  burst.push(now);
+  return true;
 }
 
 /** Runs one generation at a time, with jittered exponential back-off on 429 and provider fallback. */
@@ -181,7 +205,9 @@ export function generate(req: AiRequest, caller: AiCaller): Promise<{ text: stri
   const job = tail.then(async () => {
     // Own share first, so a caller past theirs never spends the overall ceiling.
     const day = pacificDay();
+    if (!takeBurst()) throw new AiResting(false, 'busy');
     if (!(await takeShare(caller, day))) throw new AiResting(true);
+    if (isGuest(caller) && !(await takeShare({ ...GUESTS, share: env.AI_GUEST_TOTAL_DAILY }, day))) throw new AiResting(true, 'guests');
     if (!(await takeGlobal(day))) throw new AiResting();
     let lastErr: unknown;
     for (const p of providers.filter((x) => x.available())) {

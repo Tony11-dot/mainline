@@ -56,7 +56,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.get('/api/auth/providers', async () => ({ lichess: true, chesscom: chesscomEnabled() }));
 
   /** Signed-in apps (bearer token) get a short-lived ticket to link Chess.com from the system browser. */
-  app.post('/api/auth/link-ticket', async (req) => {
+  app.post('/api/auth/link-ticket', limit(10), async (req) => {
     const u = await requireUser(req);
     const ticket = randomToken(24);
     linkTickets.set(ticket, u.id);
@@ -98,8 +98,8 @@ export async function authRoutes(app: FastifyInstance) {
     if (provider === 'chesscom') url.searchParams.set('scope', 'openid');
     return reply.redirect(url.toString());
   };
-  app.get('/api/auth/lichess/start', start('lichess'));
-  app.get('/api/auth/chesscom/start', start('chesscom'));
+  app.get('/api/auth/lichess/start', limit(20), start('lichess'));
+  app.get('/api/auth/chesscom/start', limit(20), start('chesscom'));
 
   /** Shared callback plumbing: validates state, then hands the code to the provider-specific part. */
   const callback = (provider: Provider, signIn: (code: string, c: OAuthCookie) => Promise<User | string>) => async (req: FastifyRequest, reply: FastifyReply) => {
@@ -137,6 +137,7 @@ export async function authRoutes(app: FastifyInstance) {
 
   app.get(
     '/api/auth/lichess/callback',
+    limit(20),
     callback('lichess', async (code, c) => {
       const tokenRes = await fetch('https://lichess.org/api/token', {
         method: 'POST',
@@ -154,6 +155,7 @@ export async function authRoutes(app: FastifyInstance) {
 
   app.get(
     '/api/auth/chesscom/callback',
+    limit(20),
     callback('chesscom', async (code, c) => {
       const body = new URLSearchParams({ grant_type: 'authorization_code', code, code_verifier: c.v, redirect_uri: redirectUri('chesscom'), client_id: env.CHESSCOM_CLIENT_ID! });
       if (env.CHESSCOM_CLIENT_SECRET) body.set('client_secret', env.CHESSCOM_CLIENT_SECRET);
@@ -176,7 +178,7 @@ export async function authRoutes(app: FastifyInstance) {
    * Sign in with Apple (iOS app): the app sends Apple's identity token, we verify it and answer with a
    * bearer session token. Apple shares the name only on the very first sign-in, so it's saved then.
    */
-  app.post('/api/auth/apple', async (req) => {
+  app.post('/api/auth/apple', limit(10), async (req) => {
     if (!getDb()) throw new MissingConfigError('DATABASE_URL', 'Accounts');
     const body = z
       .object({ identityToken: z.string().min(20).max(8000), nonce: z.string().min(16).max(200), name: z.string().max(80).optional(), authorizationCode: z.string().max(500).optional() })
@@ -195,7 +197,7 @@ export async function authRoutes(app: FastifyInstance) {
   });
 
   /** Native apps trade the one-time code from the custom-scheme redirect for a bearer session token. */
-  app.post('/api/auth/exchange', async (req) => {
+  app.post('/api/auth/exchange', limit(20), async (req) => {
     const { code } = z.object({ code: z.string().min(10) }).parse(req.body);
     const token = nativeCodes.get(code);
     nativeCodes.delete(code);
@@ -203,7 +205,7 @@ export async function authRoutes(app: FastifyInstance) {
     return { token };
   });
 
-  app.post('/api/auth/logout', async (req, reply) => {
+  app.post('/api/auth/logout', limit(20), async (req, reply) => {
     await destroySession(req, reply);
     return { ok: true };
   });
@@ -216,12 +218,12 @@ export async function authRoutes(app: FastifyInstance) {
     return { signedOut };
   });
 
-  app.get('/api/me', async (req) => {
+  app.get('/api/me', limit(120), async (req) => {
     const u = await currentUser(req);
     return { me: u ? toMe(u) : null };
   });
 
-  app.patch('/api/me', async (req) => {
+  app.patch('/api/me', limit(10), async (req) => {
     const u = await requireUser(req);
     const body = z
       .object({
@@ -238,7 +240,7 @@ export async function authRoutes(app: FastifyInstance) {
   });
 
   /** App Store 5.1.1(v): in-app account deletion. Revokes the Lichess and Apple tokens and deletes every row. */
-  app.delete('/api/me', async (req, reply) => {
+  app.delete('/api/me', limit(10), async (req, reply) => {
     const u = await requireUser(req);
     if (u.lichessTokenEnc) {
       try {

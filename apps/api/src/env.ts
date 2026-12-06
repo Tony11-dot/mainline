@@ -32,6 +32,10 @@ const schema = z.object({
   AI_USER_DAILY: z.coerce.number().default(40),
   /** Each guest device's (IP address's) share: smaller, because guests are anonymous. */
   AI_GUEST_DAILY: z.coerce.number().default(8),
+  /** All guests together: at most this many of a day's answers, so anonymous use can't spend signed-in users' room. */
+  AI_GUEST_TOTAL_DAILY: z.coerce.number().default(150),
+  /** Answers per minute across everyone: a burst can't drain the whole day in one go. */
+  AI_BURST_PER_MINUTE: z.coerce.number().default(20),
   WEB_DIST: z.string().optional(),
   EXTRA_CORS_ORIGINS: z.string().default(''),
   /** Shown on /privacy and /terms: an email address or a URL. */

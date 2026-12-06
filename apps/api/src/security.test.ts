@@ -23,6 +23,21 @@ describe('client address', () => {
     expect(other.statusCode).toBe(400);
     await app.close();
   });
+
+  it('rate-limits sign-in and account routes per address', async () => {
+    const app = await buildApp({ logger: false });
+    const hit = (method: 'POST' | 'PATCH' | 'DELETE', url: string) =>
+      app.inject({ method, url, remoteAddress: '10.9.9.9', headers: { 'x-forwarded-for': '203.0.113.30' }, payload: {} });
+    const apple: number[] = [];
+    for (let i = 0; i < 12; i++) apple.push((await hit('POST', '/api/auth/apple')).statusCode);
+    expect(apple.slice(0, 10).every((c) => c !== 429)).toBe(true);
+    expect(apple.slice(10)).toEqual([429, 429]);
+    const del: number[] = [];
+    for (let i = 0; i < 11; i++) del.push((await hit('DELETE', '/api/me')).statusCode);
+    expect(del.slice(0, 10).every((c) => c !== 429)).toBe(true);
+    expect(del[10]).toBe(429);
+    await app.close();
+  });
 });
 
 describe('errors', () => {
